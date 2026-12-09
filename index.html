@@ -2,56 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Forest Wave Mesh</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Google+Sans+Flex:wght@300..600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide Wave Mesh</title>
 <style>
 /*
-  VOICE: quiet, ambient, a slow breath of landscape
-  IDEA: a woven ground cover — short strands of moss and water laid across a field
-  PICTURE: the full-bleed WebGL mesh itself, nothing drawn over it but a small caption
-  COLOUR and TYPE: one dark forest ground, muted greens and blues; Instrument Serif + Google Sans Flex
-  LAYOUT: canvas fills the screen, caption pinned bottom-left inside the safe area
+  VOICE: quiet studio test bench; the surface is the whole show
+  IDEA: Tide Grid 4 Alt's drifting colour bands, laid on a slow-breathing sea
+  PICTURE: full-bleed WebGL mesh of long 6:1 cells in broad teal and deep-blue bands
+  COLOUR and TYPE: sequence V1-ALT from the Figma file (v3) on the darkest green; no type
+  LAYOUT: one canvas filling the screen
 */
-
-:root {
-  --bg: #38422A;
-  --ink: #D6D0C0;
-  --muted: #758E66;
-  --display: "Instrument Serif", Georgia, serif;
-  --body: "Google Sans Flex", system-ui, -apple-system, sans-serif;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
+:root { color-scheme: dark; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
-
+body { margin: 0; background: #041E19; overflow: hidden; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
-
-.caption {
-  position: fixed; left: 0; bottom: 0;
-  padding-block: 24px calc(24px + env(safe-area-inset-bottom, 0px));
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  display: grid; gap: 6px; pointer-events: none;
-  width: min(100%, 520px);
-  background: radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--bg) 92%, transparent) 35%, transparent 75%);
-}
-/*
-.caption p { max-width: 40ch; }
-h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; }
-.caption p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
-*/
 </style>
 </head>
 <body>
 
-<canvas id="stage" aria-label="A gently waving grid of short green and blue strips. Click to reshuffle."></canvas>
-
-
-
+<canvas id="stage" aria-label="A gently waving grid of long cells in broad, drifting bands of teal and deep blue with brief orange accents. Hover or tap to send ripples of lighter tints across it."></canvas>
 
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }
@@ -60,315 +29,328 @@ h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(
 <script type="module">
 import * as THREE from 'three';
 
-// ─── CONFIG: the knobs worth playing with ────────────────────────────────
+// ─── CONFIG: Tide Grid 4 Alt's settings, plus a few for the 3D surface ────
 const CONFIG = {
-  cols: 120,          // cells across x
-  rows: 175,          // cells along z
-  cell: 0.2,          // size of one square
-  blockLength: 7,     // squares per colour strip, along z
-  scatter: 0.2,       // random jitter in each column's strip offset (in cells)
-  waveSpeed: 1.0,     // 0.5 = sleepier, 2 = livelier
-  waveHeight: 1.0,    // multiplies the wave amplitude
-  gridLine: 0.5,      // 0 hides the grid lines, 1 makes them strong
-  background: '#38422A',
-  // Each strip picks from this list; repeat a colour to make it more common.
-  // The first three sit close to the background so the coloured strips read as scattered.
-  ramp: [
-    '#38422A', '#758E66', '#D6D0C0'
-  ],
-  randomness: 0.1,   // 0 = perfectly smooth gradient, 0.3 = noisy
-  gapChance: 0.0,     // share of strips dropped to the darkest tone, for the scattered look
-  rippleColour: '#D6D0C0', // the ring of squares that lights up
-  rippleHeight: 0.35,      // how much the ripple lifts the surface (0 = colour only)
-  rippleSpeed: 3.0,        // how fast the ring spreads
-  rippleScramble: 0.5,     // how far squares jump along the ramp as the ring passes (0 = none, 1 = full range)
-  rippleGlow: 0.2,         // how much the ring also tints towards rippleColour (0 = scramble only)
-  minRun: 3,               // the ripple changes squares in runs of at least this many
+  // Grid
+  cols: 12,            // columns across x
+  rows: 90,            // rows along z (the 2D grid shows about 36; more rows show more of the sequence)
+  cellWidth: 2,        // cell size along x
+  ratio: 6,            // width : depth
+  gridLine: 0,         // hairlines between cells: 0 = off (like "gaps": false), 0.35 = subtle
+  background: '#041E19',
+
+  // Sequence (same names as Tide Grid 4 Alt)
+  blockTime: 6,        // seconds per block of 8 steps
+  dwell: 1.5,          // easing: how long each block's first and last colours hold
+  rowStep: 0.1,        // sequence steps per row
+  colStep: 0.45,       // sequence steps per column
+  mute: 0.2,           // take colour out of G1, G8, B1, B8
+  darken: 0,           // darken G1, G8, B1, B8
+  wobble: 2.7,         // how far the noise bends the bands, in steps
+  wobbleSize: 9,       // size of the noise, in cells
+  wobbleSpeed: 0.32,   // how fast the noise drifts
+
+  // Hover ripple (mouse only)
+  hoverReach: 1,       // how far it reaches around the cursor, in cell widths (about 120 px in the 2D grid)
+  hoverLift: 2,
+  hoverSide: 0.235,
+  hoverVert: 0.5,
+
+  // Click or tap ripple
+  lift: 8,
+  sideways: 0.125,
+  vertical: 0.15,
+
+  // Both ripples, and grain
+  rise: 0.8,
+  hold: 0.5,
+  fade: 0.25,
+  grain: 0.06,
+  grainSize: 1,
+  grainMove: true,
+
+  // 3D surface
+  rippleHeight: 0.6,   // how far a full click ripple lifts the surface (0 = colour only)
+  waveSpeed: 1.0,
+  waveHeight: 1.0,
 };
+const S = CONFIG;
+
+// ─── Colour steps, from the Figma file (v3). Scale index 0..15 = -8 … -1, 1 … 8 ─
+const TINT = {
+  g: ['#B2CED8','#9EC5CA','#8ABCBC','#76B3AE','#62A99F','#4EA091','#3A9783','#268E75'],
+  b: ['#D3C89B','#B5BE9A','#97B498','#79AA97','#5AA195','#3C9794','#1E8D92','#008391'],
+  o: ['#A7D8BC','#AAC4A1','#ADB086','#B09C6B','#B38851','#B67436','#B9601B','#BC4C00'],
+};
+const MAIN = {
+  g: ['#58CBAC','#4CB297','#409A82','#34816D','#286858','#1C4F43','#10372E','#041E19'],
+  b: ['#3DBEC4','#36A4AF','#2F899B','#286F86','#215571','#1A3B5C','#132048','#0C0633'],
+  o: ['#E5904A','#C77C43','#AA683C','#8C5435','#6E402E','#502C27','#331820','#150419'],
+};
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const SCALE = {};
+for (const f of 'gbo') SCALE[f] = [...TINT[f], ...MAIN[f]].map(rgb);
+const idx = (n) => (n > 0 ? 7 + n : 8 + n);
+function onScale(f, x) {
+  x = Math.max(0, Math.min(15, x));
+  const a = Math.floor(x), b = Math.min(15, a + 1), t = x - a, s = SCALE[f];
+  return [0, 1, 2].map((k) => s[a][k] + (s[b][k] - s[a][k]) * t);
+}
+
+// ─── Sequence V1-ALT: 64 steps in blocks A–H of 8 ─────────────────────────
+const SS = 8, SEQ_LEN = 64;
+const SEQ = [
+  '#041E19','#20584A','#3C917B','#58CBAC','#4CB297','#377976','#213F54','#0C0633',
+  '#041E19','#092A29','#0E3538','#134148','#194C57','#1E5867','#236376','#286F86',
+  '#286F86','#2F899B','#36A4AF','#3DBEC4','#36A4AF','#286F86','#1A3B5C','#0C0633',
+  '#0C0633','#54343B','#9D6242','#E5904A','#C77C43','#8D664B','#545154','#1A3B5C',
+  '#1A3B5C','#2F6B77','#439B91','#58CBAC','#4CB297','#388974','#246051','#10372E',
+  '#10372E','#14433E','#194E4D','#1D5A5D','#22666C','#26727C','#2B7D8B','#2F899B',
+  '#2F899B','#2A768C','#25647D','#20516E','#1B3E60','#162B51','#111942','#0C0633',
+  '#0C0633','#1A3B5C','#286F86','#36A4AF','#2F899B','#216570','#124244','#041E19'].map(rgb);
+const SEQ_RAW = SEQ.map((c) => c.slice());
+const hexOf = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0').toUpperCase()).join('');
+
+// Muting: G1, G8, B1 and B8 lose some colour (chroma in OKLab), easing off over the 3 steps around each
+const MUTED = [];
+SEQ.forEach((c, n) => { if (['#58CBAC', '#041E19', '#3DBEC4', '#0C0633'].includes(hexOf(c))) MUTED.push(n); });
+const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const gam = (c) => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
+function toLab([r, g, b]) {
+  r = lin(r); g = lin(g); b = lin(b);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q];
+}
+function fromLab([L, a, b]) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, q = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  return [gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q), gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q), gam(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * q)];
+}
+for (let n = 0; n < SEQ.length; n++) {
+  let w = 0;
+  for (const p of MUTED) { const d = Math.min(Math.abs(n - p), 64 - Math.abs(n - p)); w = Math.max(w, 1 - d / 3); }
+  const [L, a, b] = toLab(SEQ_RAW[n]), k = 1 - S.mute * w;
+  SEQ[n] = fromLab([L * (1 - S.darken * w), a * k, b * k]);
+}
+
+// Every sequence step that is exactly one of the colour steps 1–8, so steps can be lightened
+const ANCHORS = [];
+SEQ_RAW.forEach((c, n) => {
+  const h = hexOf(c);
+  for (const f of 'gbo') { const i = MAIN[f].indexOf(h); if (i >= 0) { ANCHORS.push([n, f, i + 1]); break; } }
+});
+function stepState(n) {
+  let k = 0;
+  while (k < ANCHORS.length - 2 && ANCHORS[k + 1][0] <= n) k++;
+  const [pa, fa, na] = ANCHORS[k], [pb, fb, nb] = ANCHORS[k + 1];
+  const f = pb === pa ? 0 : (n - pa) / (pb - pa);
+  if (fa === fb) { const x = idx(na) + (idx(nb) - idx(na)) * f; return [fa, x, fa, x, 0]; }
+  return [fa, idx(na), fb, idx(nb), f];
+}
+function lighter(state, L) {
+  const [fa, xa, fb, xb, m] = state;
+  const a = onScale(fa, xa - L), b = onScale(fb, xb - L);
+  return a.map((v, k) => v + (b[k] - v) * m);
+}
+const mix = (a, b, f) => a.map((v, k) => v + (b[k] - v) * f);
+const wrap = (n) => ((n % SEQ_LEN) + SEQ_LEN) % SEQ_LEN;
+function cellColour(pos, v, L) {
+  const n = Math.floor(pos), f = pos - n, i = wrap(n), j = wrap(n + 1);
+  const base = mix(SEQ[i], SEQ[j], f);
+  if (!(L > 0 && v > 0)) return base;
+  const target = mix(lighter(stepState(i), L), lighter(stepState(j), L), f);
+  return mix(base, target, Math.min(1, v / L));
+}
+// Heavy easing inside each block: its first and last colours hold, the steps between pass quickly
+function eased(pos) {
+  const k = Math.floor(pos / SS), x = pos / SS - k, p = S.dwell;
+  return (k + x ** p / (x ** p + (1 - x) ** p)) * SS;
+}
+// Smooth value noise in (column, row, time), roughly -1…1
+const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+const smooth = (t) => t * t * (3 - 2 * t);
+function noise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const u = smooth(x - xi), v = smooth(y - yi), w = smooth(z - zi);
+  let out = 0;
+  for (let dz = 0; dz < 2; dz++) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++)
+    out += hash(xi + dx, yi + dy, zi + dz) * (dx ? u : 1 - u) * (dy ? v : 1 - v) * (dz ? w : 1 - w);
+  return out * 2 - 1;
+}
 
 // ─── Renderer, scene, camera ─────────────────────────────────────────────
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(CONFIG.background);
-
+scene.background = new THREE.Color(S.background);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
 const camBase = new THREE.Vector3(0, 6.5, 11);
 camera.position.copy(camBase);
 
-// ─── Geometry: every cell gets its own 6 vertices so its colour stays crisp ─
-const { cols, rows, cell, blockLength } = CONFIG;
-const cellCount = cols * rows;
-const positions = new Float32Array(cellCount * 6 * 3);
-const cellUvs   = new Float32Array(cellCount * 6 * 2);
-const colours   = new Float32Array(cellCount * 6 * 3);
-
-// two triangles per square, as corner offsets (u, v)
+// ─── Geometry: each long cell split into square-ish pieces so it can bend ─
+const { cols, rows } = S;
+const cw = S.cellWidth, ch = cw / S.ratio;
+const W = cols * cw, D = rows * ch;
+const SUB = Math.max(1, Math.round(S.ratio / 2));   // pieces per cell, along x
+const LX = cols * SUB + 1;                           // lattice points across x (for ripple height)
+const LZ = rows + 1;
+const VPC = SUB * 6;                                 // vertices per cell
+const vCount = cols * rows * VPC;
+const positions = new Float32Array(vCount * 3);
+const locals    = new Float32Array(vCount * 2);
+const colours   = new Float32Array(vCount * 3);
+const lifts     = new Float32Array(vCount);
+const latticeOf = new Uint32Array(vCount);           // which lattice point each vertex sits on
 const corners = [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
 
-for (let i = 0, v = 0; i < cols; i++) {
-  for (let j = 0; j < rows; j++) {
-    const x0 = (i - cols / 2) * cell;
-    const z0 = (j - rows / 2) * cell;
-    for (const [u, w] of corners) {
-      positions[v * 3]     = x0 + u * cell;
-      positions[v * 3 + 1] = 0;               // height comes from the shader
-      positions[v * 3 + 2] = z0 + w * cell;
-      cellUvs[v * 2]     = u;
-      cellUvs[v * 2 + 1] = w;
-      v++;
+for (let c = 0, v = 0; c < cols; c++) {
+  for (let r = 0; r < rows; r++) {                   // cell order matches the 2D grid: column by column
+    for (let s = 0; s < SUB; s++) {
+      for (const [u, w] of corners) {
+        const lx = (s + u) * (cw / SUB), lz = w * ch;
+        positions[v * 3] = c * cw - W / 2 + lx; positions[v * 3 + 2] = r * ch - D / 2 + lz;
+        locals[v * 2] = lx; locals[v * 2 + 1] = lz;
+        latticeOf[v] = (r + w) * LX + (c * SUB + s + u);
+        v++;
+      }
     }
   }
 }
-
 const geometry = new THREE.BufferGeometry();
 geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-geometry.setAttribute('cellUv',   new THREE.BufferAttribute(cellUvs, 2));
+geometry.setAttribute('aLocal', new THREE.BufferAttribute(locals, 2));
 const colourAttr = new THREE.BufferAttribute(colours, 3);
+const liftAttr = new THREE.BufferAttribute(lifts, 1);
+colourAttr.setUsage(THREE.DynamicDrawUsage);
+liftAttr.setUsage(THREE.DynamicDrawUsage);
 geometry.setAttribute('aColour', colourAttr);
-// Each square's position on the ramp (0–1), so the shader can push it up or down
-const rampTs = new Float32Array(cellCount * 6);
-const rampTAttr = new THREE.BufferAttribute(rampTs, 1);
-geometry.setAttribute('aT', rampTAttr);
-// Centre of the run each square belongs to, so a whole run scrambles as one
-const groups = new Float32Array(cellCount * 6 * 2);
-const groupAttr = new THREE.BufferAttribute(groups, 2);
-geometry.setAttribute('aGroup', groupAttr);
+geometry.setAttribute('aLift', liftAttr);
 
-// Split one block into runs of at least minRun, e.g. 7 → [3, 4] or [4, 3]
-function splitRuns() {
-  const runs = [];
-  let left = blockLength;
-  while (left >= CONFIG.minRun * 2) {
-    const r = CONFIG.minRun + Math.floor(Math.random() * (left - CONFIG.minRun * 2 + 1));
-    runs.push(r);
-    left -= r;
-  }
-  runs.push(left);
-  return runs;
-}
-
-// ─── Colouring: 7-blocks along z, each column's blocks offset ───────────
-const rampColours = CONFIG.ramp.map((hex) => new THREE.Color(hex));
-
-// Pick a colour at position t (0–1) along the ramp, blending between neighbours
-function sampleRamp(t, out) {
-  t = Math.min(Math.max(t, 0), 1) * (rampColours.length - 1);
-  const k = Math.min(Math.floor(t), rampColours.length - 2);
-  return out.lerpColors(rampColours[k], rampColours[k + 1], t - k);
-}
-
-function paint() {
-  const phase = Math.random() * Math.PI * 2;   // new wave shape each shuffle
-  const tmp = new THREE.Color();
-  let tVal = 0;
-  let runs = [];
-  for (let i = 0, v = 0; i < cols; i++) {
-    // Offset of this column's strips: a wave across x plus a little jitter,
-    // so neighbouring columns break at different points.
-    const wave = (Math.sin(i * 0.31 + phase) * 0.5 + 0.5) * blockLength;
-    const offset = Math.round(wave + (Math.random() * 2 - 1) * CONFIG.scatter);
-        let currentBlock = null;
-    for (let j = 0; j < rows; j++) {
-      const block = Math.floor((j + offset + blockLength) / blockLength);
-      if (block !== currentBlock) {
-        currentBlock = block;
-        // Smooth colour field: long, slow waves across x and z decide where on the ramp we are
-        let t = 0.5 + 0.35 * Math.sin(j * 0.03 + phase) + 0.15 * Math.sin(i * 0.03 + phase * 1.7);
-        t += (Math.random() * 2 - 1) * CONFIG.randomness;   // the little bit of randomness
-        tVal = Math.random() < CONFIG.gapChance ? 0 : Math.min(Math.max(t, 0), 1);
-        sampleRamp(tVal, tmp);
-        runs = splitRuns();
-      }
-      // Which run is this square in, and where is that run's centre?
-      const pos = (j + offset + blockLength) % blockLength;
-      let start = 0, len = runs[0];
-      for (const r of runs) { if (pos < start + r) { len = r; break; } start += r; }
-      const gx = (i + 0.5 - cols / 2) * cell;
-      const gz = (j - (pos - start) + len / 2 - rows / 2) * cell;
-
-      for (let k = 0; k < 6; k++, v++) {
-        colours[v * 3] = tmp.r; colours[v * 3 + 1] = tmp.g; colours[v * 3 + 2] = tmp.b;
-        rampTs[v] = tVal;
-        groups[v * 2] = gx; groups[v * 2 + 1] = gz;
-      }
-    }
-  }
-  colourAttr.needsUpdate = true;
-  rampTAttr.needsUpdate = true;
-  groupAttr.needsUpdate = true;
-}
-paint();
-
-// ─── Material: the wave lives in the vertex shader ──────────────────────
+// ─── Material: wave, hairlines and grain on the GPU; colour comes from the JS above ─
+const toVec = (h) => new THREE.Vector3(...rgb(h).map((v) => v / 255));
 const material = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {
-    uTime:   { value: 0 },
-    uHeight: { value: CONFIG.waveHeight },
-    uBg:     { value: new THREE.Color(CONFIG.background) },
-    uLine:   { value: CONFIG.gridLine },
-    uRipples:      { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -100, 0)) },
-    uClock:        { value: 0 },
-    uCell:         { value: CONFIG.cell },
-    uGlow:         { value: new THREE.Color(CONFIG.rippleColour) },
-    uRippleHeight: { value: CONFIG.rippleHeight },
-    uRippleSpeed:  { value: CONFIG.rippleSpeed },
-    // The ramp again, for the shader (padded to 8 slots with the last colour)
-    uRamp:      { value: Array.from({ length: 8 }, (_, k) => rampColours[Math.min(k, rampColours.length - 1)]) },
-    uRampCount: { value: rampColours.length },
-    uScramble:  { value: CONFIG.rippleScramble },
-    uGlowAmount:{ value: CONFIG.rippleGlow },
+    uTime: { value: 0 },
+    uWaveHeight: { value: S.waveHeight },
+    uCellSize: { value: new THREE.Vector2(cw, ch) },
+    uLine: { value: S.gridLine },
+    uBg: { value: toVec(S.background) },
+    uGrain: { value: S.grain },
+    uGrainSize: { value: S.grainSize },
+    uGrainSeed: { value: 0 },
   },
   vertexShader: /* glsl */`
     attribute vec3 aColour;
-    attribute vec2 cellUv;
-    uniform float uTime;
-    uniform float uHeight;
-    uniform vec4 uRipples[8];
-    uniform float uClock;
-    uniform float uCell;
-    uniform float uRippleHeight;
-    uniform float uRippleSpeed;
-    uniform vec3 uRamp[8];
-    uniform float uRampCount;
-    uniform float uScramble;
-    uniform float uGlowAmount;
-    uniform vec3 uGlow;
-    attribute float aT;
-    attribute vec2 aGroup;
-    varying float vGlow;
-
-    // A repeatable random number (0–1) for a square, different for each ripple
-    float hash(vec2 p, float seed) {
-      return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed * 37.719) * 43758.5453);
-    }
-
-    // Same as sampleRamp in the JS: colour at position t along the ramp
-    vec3 rampAt(float t) {
-      t = clamp(t, 0.0, 1.0) * (uRampCount - 1.0);
-      float k = min(floor(t), uRampCount - 2.0);
-      int ki = int(k);
-      return mix(uRamp[ki], uRamp[ki + 1], t - k);
-    }
-
-    // Returns (height, glow, scramble) from every live ripple at point p
-    vec3 rippleField(vec2 p) {
-      vec3 sum = vec3(0.0);
-      for (int i = 0; i < 8; i++) {
-        vec4 r = uRipples[i];
-        float age = uClock - r.z;
-        if (age < 0.0 || age > 4.0) continue;
-        float x = distance(p, r.xy) - age * uRippleSpeed;
-        float ring = exp(-x * x * 1.5);
-        float fade = pow(1.0 - age / 4.0, 2.0) * r.w;
-        sum.x += sin(x * 3.0) * ring * fade * uRippleHeight;
-        sum.y += ring * fade;
-        sum.z += (hash(p, r.z) * 2.0 - 1.0) * ring * fade;   // random push up or down the ramp
-      }
-      return sum;
-    }
+    attribute float aLift;
+    attribute vec2 aLocal;
+    uniform float uTime, uWaveHeight;
     varying vec3 vColour;
-    varying vec3 vNormal;
-    varying vec2 vCellUv;
-    varying float vDepth;
+    varying vec2 vLocal;
 
     // Three layered sine waves = a gentle, non-repeating swell
     float wave(vec2 p) {
       float h = 0.35 * sin(p.x * 0.35 + uTime * 0.6) * cos(p.y * 0.25 + uTime * 0.45);
       h += 0.18 * sin((p.x + p.y) * 0.6 + uTime * 0.9);
       h += 0.07 * sin(p.x * 1.3 - p.y * 0.7 + uTime * 1.3);
-      return h * uHeight;
+      return h * uWaveHeight;
     }
-
     void main() {
       vec3 p = position;
-      vec2 centre = position.xz + (0.5 - cellUv) * uCell;
-      p.y = wave(p.xz) + rippleField(p.xz).x;
-
-      // Colour is worked out at the square's centre, so every square stays one flat colour
-      vec3 rc = rippleField(aGroup);   // measured at the run's centre, so the whole run matches
-      vGlow = rc.y;
-      vec3 scrambled = rampAt(aT + rc.z * uScramble);
-      vec3 colour = mix(scrambled, uGlow, clamp(rc.y, 0.0, 1.0) * uGlowAmount);
-
-      // Normal from the slope, so the light catches the crests
-      float e = 0.05;
-      float dx = wave(p.xz + vec2(e, 0.0)) - p.y;
-      float dz = wave(p.xz + vec2(0.0, e)) - p.y;
-      vNormal = normalize(vec3(-dx / e, 1.0, -dz / e));
-
-      vColour = colour;
-      vCellUv = cellUv;
-      vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      vDepth = -mv.z;
-      gl_Position = projectionMatrix * mv;
+      p.y = wave(p.xz) + aLift;
+      vColour = aColour;
+      vLocal = aLocal;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     }
   `,
   fragmentShader: /* glsl */`
+    uniform vec2 uCellSize;
+    uniform float uLine, uGrain, uGrainSize, uGrainSeed;
     uniform vec3 uBg;
-    uniform float uLine;
-    uniform vec3 uGlow;
     varying vec3 vColour;
-    varying vec3 vNormal;
-    varying vec2 vCellUv;
-    varying float vDepth;
-    varying float vGlow;
+    varying vec2 vLocal;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
     void main() {
-      // Flat colour: no lighting, each strip keeps its exact palette colour
       vec3 col = vColour;
-
-      // Thin grid line at each square's edge
-      float edge = min(min(vCellUv.x, 1.0 - vCellUv.x), min(vCellUv.y, 1.0 - vCellUv.y));
-      float line = 1.0 - smoothstep(0.0, fwidth(edge) * 1.5, edge);
-      col = mix(col, uBg, line * uLine);
-
-      // Distance fade is off. To bring it back, uncomment the two lines below.
-      // float fog = smoothstep(7.0, 24.0, vDepth);
-      // col = mix(col, uBg, fog);
-
-      gl_FragColor = vec4(col, 1.0);
-      #include <colorspace_fragment>
+      if (uLine > 0.0) {
+        float edge = min(min(vLocal.x, uCellSize.x - vLocal.x), min(vLocal.y, uCellSize.y - vLocal.y));
+        col = mix(col, uBg, (1.0 - smoothstep(0.0, fwidth(edge) * 1.5, edge)) * uLine);
+      }
+      if (uGrain > 0.0) {   // overlay grain, like the 2D version
+        float g = hash(floor(gl_FragCoord.xy / uGrainSize) + uGrainSeed * 17.0);
+        vec3 over = mix(2.0 * col * g, 1.0 - 2.0 * (1.0 - col) * (1.0 - g), step(0.5, col));
+        col = mix(col, over, uGrain);
+      }
+      gl_FragColor = vec4(col, 1.0);   // colours are already sRGB, so no conversion
     }
   `,
 });
-
 scene.add(new THREE.Mesh(geometry, material));
 
-// ─── Interaction ─────────────────────────────────────────────────────────
-const pointer = new THREE.Vector2();
-window.addEventListener('pointermove', (e) => {
-  pointer.x =  (e.clientX / window.innerWidth)  * 2 - 1;
-  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-});
-// Shuffle on tap or click. pointerdown/up works on iPad, where a plain
-// click on a touch-action:none canvas can get swallowed.
+// ─── Ripples ─────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+const ripples = [];
+const reach = () => S.hoverReach * cw;
+const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+
+// Strongest ripple at grid position (c, r), world point (x, z): [how far into its lightening, its full lightening]
+function lightening(c, r, x, z, t) {
+  let best = 0, bestL = 0;
+  for (const p of ripples) {
+    let fall = 1;
+    if (p.hover) {   // hover ripples fade out with distance from the cursor
+      const R = reach(), d = Math.hypot(x - p.x, z - p.z);
+      if (d >= R) continue;
+      fall = (1 - (d / R) ** 2) ** 2;
+    }
+    const side = p.hover ? S.hoverSide : S.sideways, vert = p.hover ? S.hoverVert : S.vertical;
+    const start = p.t + Math.abs(c - p.c) * side + Math.abs(r - p.r) * vert;
+    if (t < start) continue;
+    const since = t - start, L = p.hover ? S.hoverLift : S.lift;
+    const v = fall * (since < S.rise ? L * ease(since / S.rise) : L - Math.max(0, since - S.rise - S.hold) / S.fade);
+    if (v > best) { best = v; bestL = L; }
+  }
+  return [Math.max(0, best), bestL];
+}
+function lifespan(p) {
+  const side = p.hover ? S.hoverSide : S.sideways, vert = p.hover ? S.hoverVert : S.vertical;
+  const spread = p.hover ? (reach() / cw + 1) * side + (reach() / ch + 1) * vert : cols * side + rows * vert;
+  return spread + S.rise + S.hold + (p.hover ? S.hoverLift : S.lift) * S.fade + 1;
+}
+
+// ─── Pointer ─────────────────────────────────────────────────────────────
 const raycaster = new THREE.Raycaster();
 const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const hit = new THREE.Vector3();
 const ndc = new THREE.Vector2();
-let nextRipple = 0;
+const pointer = new THREE.Vector2();
+let hc = -1, hr = -1;
 
-function addRipple(clientX, clientY, strength) {
+function cellAt(clientX, clientY) {
   ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  if (!raycaster.ray.intersectPlane(floor, hit)) return;
-  material.uniforms.uRipples.value[nextRipple].set(hit.x, hit.z, clock.getElapsedTime(), strength);
-  nextRipple = (nextRipple + 1) % 8;
+  if (!raycaster.ray.intersectPlane(floor, hit)) return null;
+  const c = Math.floor((hit.x + W / 2) / cw), r = Math.floor((hit.z + D / 2) / ch);
+  return c >= 0 && c < cols && r >= 0 && r < rows ? { c, r, x: hit.x, z: hit.z } : null;
 }
-
-let dragging = false, lastDrop = 0;
-canvas.addEventListener('pointerdown', (e) => { dragging = true; addRipple(e.clientX, e.clientY, 1); });
-canvas.addEventListener('pointermove', (e) => {
-  if (!dragging || performance.now() - lastDrop < 150) return;
-  lastDrop = performance.now();
-  addRipple(e.clientX, e.clientY, 0.6);
+canvas.addEventListener('pointerdown', (e) => {
+  const cell = cellAt(e.clientX, e.clientY);
+  if (cell) ripples.push({ ...cell, t: clock.getElapsedTime(), hover: false });
 });
-window.addEventListener('pointerup', () => { dragging = false; });
-window.addEventListener('pointercancel', () => { dragging = false; });
+window.addEventListener('pointermove', (e) => {
+  pointer.x =  (e.clientX / window.innerWidth)  * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  if (e.pointerType === 'touch' || S.hoverLift <= 0) return;
+  const cell = cellAt(e.clientX, e.clientY);
+  if (!cell || (cell.c === hc && cell.r === hr)) return;   // a new ripple each time the pointer enters a cell
+  hc = cell.c; hr = cell.r;
+  ripples.push({ ...cell, t: clock.getElapsedTime(), hover: true });
+});
+canvas.addEventListener('pointerleave', () => { hc = hr = -1; });
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -381,12 +363,51 @@ resize();
 
 // ─── Loop ────────────────────────────────────────────────────────────────
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const clock = new THREE.Clock();
-const lookTarget = new THREE.Vector3(0, 0, 4);
+const lookTarget = new THREE.Vector3(0, 0, 1);
+const shown = new Array(cols * rows);
+const lattice = new Float32Array(LX * LZ);
+let lastT = 0, lifted = false;
 
 renderer.setAnimationLoop(() => {
-  if (!still) material.uniforms.uTime.value = clock.getElapsedTime() * CONFIG.waveSpeed;
-    material.uniforms.uClock.value = clock.getElapsedTime();
+  const t = clock.getElapsedTime();
+  const k = 1 - Math.exp(-Math.min(0.1, t - lastT) / 0.12); lastT = t;   // shown colours ease towards their targets
+  for (let i = ripples.length - 1; i >= 0; i--) if (t - ripples[i].t > lifespan(ripples[i])) ripples.splice(i, 1);
+
+  // Colour per cell, exactly as Tide Grid 4 Alt works it out
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const i = c * rows + r;
+      const flow = r * S.rowStep + c * S.colStep + t * SS / S.blockTime;
+      const bend = S.wobble * noise(c / S.wobbleSize * 2, r / S.wobbleSize, t * S.wobbleSpeed);
+      const x = (c + 0.5) * cw - W / 2, z = (r + 0.5) * ch - D / 2;
+      const [v, L] = ripples.length ? lightening(c, r, x, z, t) : [0, 0];
+      let col = cellColour(eased(flow + bend), v, L);
+      col = shown[i] = shown[i] ? mix(shown[i], col, k) : col;
+      for (let j = i * VPC, e = j + VPC; j < e; j++) {
+        colours[j * 3] = col[0] / 255; colours[j * 3 + 1] = col[1] / 255; colours[j * 3 + 2] = col[2] / 255;
+      }
+    }
+  }
+  colourAttr.needsUpdate = true;
+
+  // Ripple height, measured at every lattice point so the surface stays smooth
+  if (ripples.length && S.rippleHeight > 0) {
+    for (let lz = 0; lz < LZ; lz++) {
+      for (let lx = 0; lx < LX; lx++) {
+        const c = lx / SUB - 0.5, r = lz - 0.5;
+        const x = (lx / SUB) * cw - W / 2, z = lz * ch - D / 2;
+        lattice[lz * LX + lx] = S.rippleHeight * lightening(c, r, x, z, t)[0] / 8;
+      }
+    }
+    for (let v = 0; v < vCount; v++) lifts[v] = lattice[latticeOf[v]];
+    liftAttr.needsUpdate = true;
+    lifted = true;
+  } else if (lifted) {
+    lifts.fill(0); liftAttr.needsUpdate = true; lifted = false;
+  }
+
+  if (!still) material.uniforms.uTime.value = t * S.waveSpeed;
+  material.uniforms.uGrainSeed.value = S.grainMove ? Math.floor(t * 12) % 64 : 0;
 
   // Ease the camera toward a cursor-led position
   camera.position.x += (camBase.x + pointer.x * 2.0 - camera.position.x) * 0.03;
